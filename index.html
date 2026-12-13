@@ -16,12 +16,12 @@
     @font-face { font-family: "Fraunces"; font-style: italic; font-weight: 100 900; font-display: swap; src: url(fonts/fraunces-italic-variable.woff2) format("woff2"); }
 
     :root { --bg: #fff; --text: #111; --muted: #666; --rule: #ccc; }
-    :root { --g1: #f2c08e; --g2: #a8c0f2; --g3: #e6b4cf; --glow: .5; color-scheme: light; }
-    /* Dark follows the device by default; the toggle sets data-theme to override it */
+    :root { color-scheme: light; }
+    /* JS sets data-theme from the visitor's clock or their toggle choice; without JS, the device setting applies */
     @media (prefers-color-scheme: dark) {
-      :root:not([data-theme="light"]) { --bg: #161616; --text: #e4e4e4; --muted: #999; --rule: #444; --g1: #1b8f86; --g2: #3d46c9; --g3: #7a3fc4; --glow: .38; color-scheme: dark; }
+      :root:not([data-theme="light"]) { --bg: #161616; --text: #e4e4e4; --muted: #999; --rule: #444; color-scheme: dark; }
     }
-    [data-theme="dark"] { --bg: #161616; --text: #e4e4e4; --muted: #999; --rule: #444; --g1: #1b8f86; --g2: #3d46c9; --g3: #7a3fc4; --glow: .38; color-scheme: dark; }
+    [data-theme="dark"] { --bg: #161616; --text: #e4e4e4; --muted: #999; --rule: #444; color-scheme: dark; }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -119,24 +119,21 @@
       .toc .bar, .toc .lbl { transition: none; }
     }
 
-    /* Soft blurred colour wash behind the top of the page, slowly drifting */
     html, body { overflow-x: clip; }
     body { position: relative; isolation: isolate; }
-    /* Colour wash pinned to the window, so it stays with you as you scroll */
-    .glow {
-      position: fixed; inset: -10%; z-index: -1; pointer-events: none;
-      opacity: var(--glow);
-      transform: translate3d(0, calc(var(--p, 0) * -6vh), 0);   /* drifts gently as you scroll */
+    /* ASCII city skyline drawn with ascii-sky (github.com/unvalley/ascii-sky, MIT) as a band at the top of
+       the page; the header (name, toggle) sits in its open sky. --sky-hero is the waterline; the reflection below it fades out. Assets: ascii-sky/make-skyline.py */
+    :root { --head: 70px; --sky-hero: 214px; }
+    @media (min-width: 768px) { :root { --head: 78px; } }
+    .sky { position: absolute; top: 0; left: 0; right: 0; height: 692px; z-index: -1; overflow: hidden; pointer-events: none; }
+    .sky-frame {
+      position: absolute; inset: 0;
+      -webkit-mask-image: linear-gradient(to bottom, #000, #000 var(--sky-hero), rgb(0 0 0 / .45) calc(var(--sky-hero) + 30px), rgb(0 0 0 / .12) calc(var(--sky-hero) + 90px), transparent calc(var(--sky-hero) + 140px));
+              mask-image: linear-gradient(to bottom, #000, #000 var(--sky-hero), rgb(0 0 0 / .45) calc(var(--sky-hero) + 30px), rgb(0 0 0 / .12) calc(var(--sky-hero) + 90px), transparent calc(var(--sky-hero) + 140px));
     }
-    /* Soft-edged gradients instead of a blur filter, so Safari animates them smoothly */
-    .glow span { position: absolute; border-radius: 50%; animation: ease-in-out infinite; will-change: transform; }
-    .glow .a { width: 60vmax; height: 60vmax; left: -8%;  top: -6%;   background: radial-gradient(closest-side, var(--g1), transparent); animation-name: orbit-a; animation-duration: 14s; }
-    .glow .b { width: 55vmax; height: 55vmax; right: -8%; top: 12%;   background: radial-gradient(closest-side, var(--g2), transparent); animation-name: orbit-b; animation-duration: 17s; }
-    .glow .c { width: 50vmax; height: 50vmax; left: 28%;  bottom: -8%; background: radial-gradient(closest-side, var(--g3), transparent); animation-name: orbit-c; animation-duration: 20s; }
-    @keyframes orbit-a { 0%,100% { transform: translate(0,0) scale(1); } 33% { transform: translate(14vw,10vh) scale(1.12); } 66% { transform: translate(4vw,-6vh) scale(.92); } }
-    @keyframes orbit-b { 0%,100% { transform: translate(0,0) scale(1); } 33% { transform: translate(-12vw,12vh) scale(.9); } 66% { transform: translate(-4vw,-8vh) scale(1.12); } }
-    @keyframes orbit-c { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(-12vw,-12vh) scale(1.15); } }
-    @media (prefers-reduced-motion: reduce) { .glow span { animation: none; } }
+    .sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .7s; }
+    .sky canvas[data-ready] { opacity: 1; }
+    main { padding-top: calc(var(--sky-hero) - var(--head) + 56px); }
 
     @media (max-width: 560px) {
       body { font-size: 17px; }
@@ -145,13 +142,14 @@
     }
   </style>
   <script>
-    // Use a saved choice if the visitor clicked the toggle; otherwise follow the device
-    var saved = localStorage.getItem("theme");
-    if (saved) document.documentElement.setAttribute("data-theme", saved);
+    // Light by day, dark by night on the visitor's own clock (6:30 am to 6:30 pm is day),
+    // unless they picked one with the toggle. Without JavaScript the device setting applies.
+    function clockTheme() { var d = new Date(), m = d.getHours() * 60 + d.getMinutes(); return m >= 390 && m < 1110 ? "light" : "dark"; }
+    document.documentElement.setAttribute("data-theme", localStorage.getItem("theme") || clockTheme());
   </script>
 </head>
 <body>
-  <div class="glow" aria-hidden="true"><span class="a"></span><span class="b"></span><span class="c"></span></div>
+  <div class="sky" aria-hidden="true"><div class="sky-frame"><canvas></canvas></div></div>
 
   <header>
     <a href="./" class="name" aria-label="Vinay Mathai Verghese, home">vinay</a>
@@ -245,18 +243,26 @@
       else { fallbackCopy(email); done(); }
     });
 
-    var btn = document.getElementById("theme"), root = document.documentElement, mq = matchMedia("(prefers-color-scheme: dark)");
-    function isDark() { var t = root.getAttribute("data-theme"); return t ? t === "dark" : mq.matches; }
+    var btn = document.getElementById("theme"), root = document.documentElement;
+    function isDark() { return root.getAttribute("data-theme") === "dark"; }
     function label() { btn.textContent = isDark() ? "light" : "dark"; }
+    function apply(theme) {
+      if (root.getAttribute("data-theme") === theme) return;
+      root.setAttribute("data-theme", theme);
+      label();
+      if (window.skyFollowTheme) window.skyFollowTheme();
+    }
     label();
-    mq.addEventListener("change", label);
     btn.addEventListener("click", function () {
       var next = isDark() ? "light" : "dark";
-      // Picking the device's own setting clears the override, so it follows the device again
-      if ((next === "dark") === mq.matches) { root.removeAttribute("data-theme"); localStorage.removeItem("theme"); }
-      else { root.setAttribute("data-theme", next); localStorage.setItem("theme", next); }
-      label();
+      // Picking what the clock would show clears the override, so it follows the clock again
+      if (next === clockTheme()) localStorage.removeItem("theme"); else localStorage.setItem("theme", next);
+      apply(next);
     });
+    // Switch at 6:30 am / 6:30 pm if the page is left open, or when the visitor comes back to it
+    function followClock() { if (!localStorage.getItem("theme")) apply(clockTheme()); }
+    setInterval(followClock, 60000);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) followClock(); });
 
     // Highlight the side-nav line for the section currently being read
     var links = Array.prototype.slice.call(document.querySelectorAll(".toc a"));
@@ -270,15 +276,22 @@
     }
     window.addEventListener("scroll", markActive, { passive: true });
 
-    // Feed scroll progress (0 to 1) to the background so it shifts slightly as you read
-    function setProgress() {
-      var max = document.documentElement.scrollHeight - innerHeight;
-      root.style.setProperty("--p", max > 0 ? (scrollY / max).toFixed(3) : 0);
-    }
-    window.addEventListener("scroll", setProgress, { passive: true });
-    setProgress();
     window.addEventListener("resize", markActive);
     markActive();
+  </script>
+  <script type="module">
+    import { mountSky } from "./ascii-sky/ascii-sky.js";
+    var root = document.documentElement;
+    var themeNow = function () { return root.getAttribute("data-theme") || "auto"; };  // always set by the theme script
+    var sky = mountSky(document.querySelector(".sky canvas"), {
+      assets: {
+        text: "ascii-sky/skyline.txt?v=7", light: "ascii-sky/skyline-light.webp?v=7", dark: "ascii-sky/skyline-dark.webp?v=7",
+        near: "ascii-sky/city-near.webp?v=7", far: "ascii-sky/city-far.webp?v=7"
+      },
+      theme: themeNow(),
+      night: { stars: 0.012, star: [255, 246, 216], glow: [176, 200, 255], sparkle: true }
+    });
+    window.skyFollowTheme = function () { sky.setTheme(themeNow()); };
   </script>
 </body>
 </html>
